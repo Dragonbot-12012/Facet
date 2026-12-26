@@ -1,0 +1,32 @@
+workflows:
+  ios-ipa:
+    name: Build Facet PR109 IPA
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Build unsigned IPA
+        script: |
+          set -euo pipefail
+          xcodebuild -version
+
+          xcodebuild -project Facet.xcodeproj -scheme Facet \
+            -configuration Release -sdk iphoneos ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CONFIGURATION_BUILD_DIR="$CM_BUILD_DIR/build" \
+            build
+
+          mkdir -p "$CM_BUILD_DIR/ipa/Payload"
+          cp -R "$CM_BUILD_DIR/build/Facet.app" "$CM_BUILD_DIR/ipa/Payload/"
+          (cd "$CM_BUILD_DIR/ipa" && zip -qr "$CM_BUILD_DIR/Facet-PR109.ipa" Payload)
+
+          # TrollStore package: pseudo-sign no-sandbox entitlements onto the binary
+          brew install ldid
+          mkdir -p "$CM_BUILD_DIR/tipa/Payload"
+          cp -R "$CM_BUILD_DIR/build/Facet.app" "$CM_BUILD_DIR/tipa/Payload/"
+          ldid -SFacet.tipa.entitlements "$CM_BUILD_DIR/tipa/Payload/Facet.app/Facet"
+          (cd "$CM_BUILD_DIR/tipa" && zip -qr "$CM_BUILD_DIR/Facet-PR109.tipa" Payload)
+    artifacts:
+      - $CM_BUILD_DIR/Facet-PR109.ipa
+      - $CM_BUILD_DIR/Facet-PR109.tipa
